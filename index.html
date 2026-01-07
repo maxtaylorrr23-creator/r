@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>myVicRoads</title>
+    <style>
+        :root {
+            --vic-red: #d32f2f;
+            --vic-green: #2e7d32;
+            --nav-bg: #ffffff;
+            --app-bg: #f4f7f9;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: -apple-system, sans-serif; margin: 0; background: var(--app-bg); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* Screens */
+        .screen { display: none; flex: 1; flex-direction: column; overflow-y: auto; padding-bottom: 90px; }
+        .screen.active { display: flex; }
+
+        /* PIN Screen */
+        #pin-screen { background: white; justify-content: center; align-items: center; position: fixed; inset: 0; z-index: 2000; }
+        .pin-dots { display: flex; gap: 15px; margin: 30px 0; }
+        .pin-dots span { width: 14px; height: 14px; border: 2px solid #ddd; border-radius: 50%; }
+        .pin-dots span.filled { background: #333; border-color: #333; }
+        .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
+        .keypad button { width: 70px; height: 70px; border-radius: 50%; border: none; background: #f0f0f0; font-size: 24px; }
+
+        /* Home/Dashboard Styles */
+        header { padding: 40px 20px 5px; }
+        .refresh-row { font-size: 11px; color: #888; padding: 0 20px 15px; display: flex; justify-content: space-between; align-items: center; }
+        .refresh-link { color: #007aff; text-decoration: none; }
+        .dash-card { background: white; margin: 0 15px 12px; padding: 18px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); display: flex; justify-content: space-between; }
+        .licence-widget { background: linear-gradient(135deg, #2c3e50, #000); color: white; margin: 10px 15px; padding: 25px; border-radius: 16px; position: relative; }
+
+        /* Licence Detail View */
+        .lic-header { background: var(--vic-red); color: white; padding: 15px 20px; font-weight: bold; font-size: 14px; }
+        .lic-body { background: white; flex: 1; padding: 20px; }
+        .profile-row { display: flex; gap: 12px; margin-bottom: 15px; }
+        #id-photo { width: 105px; height: 130px; object-fit: cover; border-radius: 4px; border: 1px solid #ddd; }
+        
+        .qr-box { flex: 1; background: #f8f9fa; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px dashed #ccc; height: 130px; }
+        #qr-code { width: 110px; height: 110px; display: none; }
+        .reveal-btn { background: var(--vic-green); color: white; border: none; padding: 8px 15px; border-radius: 20px; font-size: 11px; font-weight: bold; }
+
+        .data-row { margin-bottom: 12px; border-bottom: 1px solid #f0f0f0; padding-bottom: 4px; }
+        .label { font-size: 10px; color: #999; text-transform: uppercase; }
+        .val { font-weight: bold; font-size: 15px; color: #222; }
+
+        /* Signature & Barcode */
+        .sig-container { margin-top: 15px; text-align: right; }
+        #sig-img { width: 120px; height: auto; filter: grayscale(1) contrast(1.2); }
+        .barcode-section { margin-top: 30px; text-align: center; border-top: 1px solid #eee; padding-top: 15px; }
+        .real-barcode { font-family: 'Courier New', monospace; font-size: 32px; font-weight: 900; letter-spacing: -2px; transform: scaleX(0.8); display: inline-block; }
+
+        /* Bottom Navigation */
+        .nav-bar { position: fixed; bottom: 0; width: 100%; height: 80px; background: white; border-top: 1px solid #ddd; display: flex; justify-content: space-around; padding-top: 10px; z-index: 1000; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; color: #8e8e93; font-size: 10px; text-decoration: none; }
+        .nav-item.active { color: var(--vic-green); font-weight: bold; }
+        .nav-icon { font-size: 24px; margin-bottom: 2px; }
+
+        /* Admin Modal */
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; z-index: 3000; align-items: center; justify-content: center; padding: 20px; }
+        .modal-content { background: white; width: 100%; border-radius: 20px; padding: 25px; max-height: 80vh; overflow-y: auto; }
+        .modal-content input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; }
+        .save-btn { background: var(--vic-green); color: white; width: 100%; border: none; padding: 15px; border-radius: 12px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="pin-screen">
+        <div style="font-size: 40px; margin-bottom: 10px;">🔒</div>
+        <h2 style="margin: 0;">Enter PIN</h2>
+        <div class="pin-dots" id="dots"><span></span><span></span><span></span><span></span></div>
+        <div class="keypad">
+            <button onclick="key('1')">1</button><button onclick="key('2')">2</button><button onclick="key('3')">3</button>
+            <button onclick="key('4')">4</button><button onclick="key('5')">5</button><button onclick="key('6')">6</button>
+            <button onclick="key('7')">7</button><button onclick="key('8')">8</button><button onclick="key('9')">9</button>
+            <button></button><button onclick="key('0')">0</button><button onclick="del()">⌫</button>
+        </div>
+    </div>
+
+    <div id="home-screen" class="screen active">
+        <header onclick="adminCheck()">
+            <h1 id="hi-user" style="margin:0;">Hi Max</h1>
+        </header>
+        <div class="refresh-row">
+            <span>Last refreshed: <span id="sync-time"></span></span>
+            <a href="#" class="refresh-link" onclick="updateTime()">Refresh</a>
+        </div>
+        <div class="dash-card"><span>Demerit points</span> <strong>0</strong></div>
+        <div class="dash-card"><span>Registered vehicles</span> <strong>1</strong></div>
+        <div class="licence-widget" onclick="navTo('licence')">
+            <div style="font-size: 18px; font-weight: bold;">My licence</div>
+            <div style="font-size: 12px; opacity: 0.8;">Tap to view details</div>
+        </div>
+    </div>
+
+    <div id="licence-screen" class="screen">
+        <div class="lic-header">PROBATIONARY LICENCE<br><small>Victoria Australia</small></div>
+        <div class="lic-body">
+            <div class="profile-row">
+                <img id="id-photo" src="https://via.placeholder.com/105x130?text=Profile">
+                <div class="qr-box">
+                    <button id="qr-btn" class="reveal-btn" onclick="revealQR()">Reveal QR Code</button>
+                    <img id="qr-code" src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=ROADSOFBRIGHTON-VERIFIED">
+                </div>
+            </div>
+            <h2 id="lic-name" style="margin: 0 0 15px 0;">MAX T CAMERON</h2>
+            <div class="data-row"><div class="label">Permit number</div><div class="val" id="lic-num">060672930</div></div>
+            <div style="display: flex; gap: 20px;">
+                <div class="data-row" style="flex:1;"><div class="label">Expiry</div><div class="val" id="lic-exp">30 Dec 2035</div></div>
+                <div class="data-row" style="flex:1;"><div class="label">Type</div><div class="val">Car P</div></div>
+            </div>
+            <div class="data-row"><div class="label">Address</div><div class="val" id="lic-addr">46A ELWOOD ST, BRIGHTON VIC 3186</div></div>
+            
+            <div class="sig-container">
+                <div class="label">Signature</div>
+                <img id="sig-img" src="https://via.placeholder.com/120x40?text=Signature">
+            </div>
+
+            <div class="barcode-section">
+                <div class="label">Victoria Police Barcode</div>
+                <div class="real-barcode">||| | ||| | || ||| | |||</div>
+            </div>
+        </div>
+    </div>
+
+    <nav class="nav-bar">
+        <div class="nav-item active" onclick="navTo('home')"><span class="nav-icon">🏠</span>Home</div>
+        <div class="nav-item"><span class="nav-icon">🚗</span>Vehicles</div>
+        <div class="nav-item" onclick="navTo('licence')"><span class="nav-icon">🆔</span>Licence</div>
+        <div class="nav-item"><span class="nav-icon">💳</span>Payments</div>
+        <div class="nav-item"><span class="nav-icon">👤</span>Profile</div>
+    </nav>
+
+    <div id="admin-modal" class="modal">
+        <div class="modal-content">
+            <h3>Update Identity</h3>
+            <input type="text" id="in-name" placeholder="Full Name">
+            <input type="text" id="in-num" placeholder="Permit Number">
+            <input type="text" id="in-exp" placeholder="Expiry Date">
+            <input type="text" id="in-addr" placeholder="Address">
+            <label>Profile Photo:</label><input type="file" id="in-photo">
+            <label>Signature:</label><input type="file" id="in-sig">
+            <button class="save-btn" onclick="applyEdits()">Save & Close</button>
+        </div>
+    </div>
+
+    <script>
+        let p = "", taps = 0;
+
+        function key(n) { if(p.length < 4) p += n; updateDots(); if(p.length === 4) document.getElementById('pin-screen').style.display='none'; }
+        function del() { p = p.slice(0, -1); updateDots(); }
+        function updateDots() { document.querySelectorAll('#dots span').forEach((s,i) => s.className = i < p.length ? 'filled' : ''); }
+
+        function navTo(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId + '-screen').classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.innerText.toLowerCase().includes(screenId)));
+        }
+
+        function updateTime() {
+            const now = new Date();
+            const timeStr = now.toLocaleDateString('en-GB') + " " + now.getHours() + ":" + (now.getMinutes()<10?'0':'') + now.getMinutes();
+            document.getElementById('sync-time').innerText = timeStr;
+        }
+
+        function revealQR() {
+            document.getElementById('qr-btn').style.display = 'none';
+            document.getElementById('qr-code').style.display = 'block';
+        }
+
+        function adminCheck() {
+            taps++;
+            if(taps === 5) { document.getElementById('admin-modal').style.display = 'flex'; taps = 0; }
+            setTimeout(() => taps = 0, 2000);
+        }
+
+        function applyEdits() {
+            const name = document.getElementById('in-name').value;
+            if(name) {
+                document.getElementById('hi-user').innerText = "Hi " + name.split(' ')[0];
+                document.getElementById('lic-name').innerText = name.toUpperCase();
+            }
+            const fields = ['num', 'exp', 'addr'];
+            fields.forEach(f => {
+                const val = document.getElementById('in-' + f).value;
+                if(val) document.getElementById('lic-' + f).innerText = val;
+            });
+
+            // Handle Photo Uploads
+            const photo = document.getElementById('in-photo').files[0];
+            if(photo) { const r = new FileReader(); r.onload=e=>document.getElementById('id-photo').src=e.target.result; r.readAsDataURL(photo); }
+            const sig = document.getElementById('in-sig').files[0];
+            if(sig) { const r = new FileReader(); r.onload=e=>document.getElementById('sig-img').src=e.target.result; r.readAsDataURL(sig); }
+            
+            document.getElementById('admin-modal').style.display = 'none';
+        }
+
+        updateTime();
+    </script>
+</body>
+</html>
